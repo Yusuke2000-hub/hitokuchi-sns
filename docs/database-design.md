@@ -55,6 +55,10 @@ PostgreSQL 18 を使用します。全テーブルの主キーは `id`（BIGSERI
 | created_at | TIMESTAMP | ○ | DEFAULT NOW() | 作成日時 |
 | updated_at | TIMESTAMP | ○ | DEFAULT NOW() | 更新日時 |
 
+> **image_url について：** `image_url` カラムは V3 マイグレーション（Issue #13）で作成する。
+> 今回は S3 への画像保存は対象外のため、API レスポンスには `image_url` を含めない。
+> 画像保存機能は将来の Issue で実装する。
+
 ---
 
 ### comments
