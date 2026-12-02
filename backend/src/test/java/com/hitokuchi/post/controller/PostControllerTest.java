@@ -3,6 +3,7 @@ package com.hitokuchi.post.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,9 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.hitokuchi.common.exception.GlobalExceptionHandler;
 import com.hitokuchi.post.dto.CreatePostRequest;
 import com.hitokuchi.post.dto.PostResponse;
+import com.hitokuchi.post.dto.TimelineResponse;
 import com.hitokuchi.post.service.PostService;
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +52,56 @@ class PostControllerTest {
   @AfterEach
   void tearDown() {
     SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void getTimeline_正常取得で200とpostsとhasNextを返す() throws Exception {
+    LocalDateTime now = LocalDateTime.of(2026, 11, 27, 10, 0, 0);
+    PostResponse post = new PostResponse(1L, 1L, "alice", "テスト投稿", now, now);
+    when(postService.getTimeline(0, 20))
+        .thenReturn(new TimelineResponse(List.of(post), 0, 20, false));
+
+    mockMvc
+        .perform(get("/api/posts"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.posts[0].id").value(1))
+        .andExpect(jsonPath("$.posts[0].username").value("alice"))
+        .andExpect(jsonPath("$.page").value(0))
+        .andExpect(jsonPath("$.size").value(20))
+        .andExpect(jsonPath("$.hasNext").value(false));
+  }
+
+  @Test
+  void getTimeline_pageとsizeを省略するとデフォルト値で呼ばれる() throws Exception {
+    LocalDateTime now = LocalDateTime.of(2026, 11, 27, 10, 0, 0);
+    when(postService.getTimeline(0, 20))
+        .thenReturn(new TimelineResponse(List.of(), 0, 20, false));
+
+    mockMvc
+        .perform(get("/api/posts"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page").value(0))
+        .andExpect(jsonPath("$.size").value(20));
+  }
+
+  @Test
+  void getTimeline_pageとsizeを指定して呼ばれる() throws Exception {
+    when(postService.getTimeline(1, 10))
+        .thenReturn(new TimelineResponse(List.of(), 1, 10, false));
+
+    mockMvc
+        .perform(get("/api/posts").param("page", "1").param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page").value(1))
+        .andExpect(jsonPath("$.size").value(10));
+  }
+
+  @Test
+  void getTimeline_pageに数字以外を渡すと400を返す() throws Exception {
+    mockMvc
+        .perform(get("/api/posts").param("page", "abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
   }
 
   @Test

@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -31,6 +32,12 @@ public class GlobalExceptionHandler {
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ErrorResponse handleNotReadable(HttpMessageNotReadableException ex) {
     return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "リクエストの形式が正しくありません", null);
+  }
+
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ErrorResponse handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+    return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "パラメータの形式が正しくありません", null);
   }
 
   @ExceptionHandler(NoResourceFoundException.class)

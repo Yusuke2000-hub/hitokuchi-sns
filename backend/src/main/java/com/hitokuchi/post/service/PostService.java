@@ -3,13 +3,19 @@ package com.hitokuchi.post.service;
 import com.hitokuchi.post.domain.Post;
 import com.hitokuchi.post.dto.CreatePostRequest;
 import com.hitokuchi.post.dto.PostResponse;
+import com.hitokuchi.post.dto.TimelineResponse;
 import com.hitokuchi.post.repository.PostMapper;
 import com.hitokuchi.post.repository.PostWithUsername;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PostService {
+
+  private static final int MIN_SIZE = 1;
+  private static final int MAX_SIZE = 50;
+  private static final int DEFAULT_SIZE = 20;
 
   private final PostMapper postMapper;
 
@@ -36,5 +42,32 @@ public class PostService {
         result.getContent(),
         result.getCreatedAt(),
         result.getUpdatedAt());
+  }
+
+  @Transactional(readOnly = true)
+  public TimelineResponse getTimeline(int page, int size) {
+    int normalizedPage = Math.max(0, page);
+    int normalizedSize = Math.min(MAX_SIZE, Math.max(MIN_SIZE, size));
+
+    int offset = normalizedPage * normalizedSize;
+    // hasNext 判定のために 1 件多く取得する
+    List<PostWithUsername> rows = postMapper.findTimeline(offset, normalizedSize + 1);
+
+    boolean hasNext = rows.size() > normalizedSize;
+    List<PostResponse> posts =
+        rows.stream()
+            .limit(normalizedSize)
+            .map(
+                r ->
+                    new PostResponse(
+                        r.getId(),
+                        r.getUserId(),
+                        r.getUsername(),
+                        r.getContent(),
+                        r.getCreatedAt(),
+                        r.getUpdatedAt()))
+            .toList();
+
+    return new TimelineResponse(posts, normalizedPage, normalizedSize, hasNext);
   }
 }

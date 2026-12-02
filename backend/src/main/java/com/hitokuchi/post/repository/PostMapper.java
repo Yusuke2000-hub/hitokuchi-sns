@@ -1,10 +1,12 @@
 package com.hitokuchi.post.repository;
 
 import com.hitokuchi.post.domain.Post;
+import java.util.List;
 import java.util.Optional;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 @Mapper
@@ -21,4 +23,12 @@ public interface PostMapper {
           + " JOIN users u ON u.id = p.user_id"
           + " WHERE p.id = #{id}")
   Optional<PostWithUsername> findById(Long id);
+
+  @Select(
+      "SELECT p.*, u.username"
+          + " FROM posts p"
+          + " JOIN users u ON u.id = p.user_id"
+          + " ORDER BY p.created_at DESC, p.id DESC"
+          + " LIMIT #{limit} OFFSET #{offset}")
+  List<PostWithUsername> findTimeline(@Param("offset") int offset, @Param("limit") int limit);
 }
