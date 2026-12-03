@@ -1,9 +1,12 @@
 package com.hitokuchi.post.service;
 
+import com.hitokuchi.common.exception.PostForbiddenException;
+import com.hitokuchi.common.exception.PostNotFoundException;
 import com.hitokuchi.post.domain.Post;
 import com.hitokuchi.post.dto.CreatePostRequest;
 import com.hitokuchi.post.dto.PostResponse;
 import com.hitokuchi.post.dto.TimelineResponse;
+import com.hitokuchi.post.dto.UpdatePostRequest;
 import com.hitokuchi.post.repository.PostMapper;
 import com.hitokuchi.post.repository.PostWithUsername;
 import java.util.List;
@@ -42,6 +45,37 @@ public class PostService {
         result.getContent(),
         result.getCreatedAt(),
         result.getUpdatedAt());
+  }
+
+  @Transactional
+  public PostResponse update(Long userId, Long postId, UpdatePostRequest request) {
+    PostWithUsername existing =
+        postMapper.findById(postId).orElseThrow(() -> new PostNotFoundException(postId));
+    if (!existing.getUserId().equals(userId)) {
+      throw new PostForbiddenException();
+    }
+    postMapper.update(postId, request.content());
+    PostWithUsername updated =
+        postMapper
+            .findById(postId)
+            .orElseThrow(() -> new IllegalStateException("投稿の再取得に失敗しました: id=" + postId));
+    return new PostResponse(
+        updated.getId(),
+        updated.getUserId(),
+        updated.getUsername(),
+        updated.getContent(),
+        updated.getCreatedAt(),
+        updated.getUpdatedAt());
+  }
+
+  @Transactional
+  public void delete(Long userId, Long postId) {
+    PostWithUsername existing =
+        postMapper.findById(postId).orElseThrow(() -> new PostNotFoundException(postId));
+    if (!existing.getUserId().equals(userId)) {
+      throw new PostForbiddenException();
+    }
+    postMapper.delete(postId);
   }
 
   @Transactional(readOnly = true)

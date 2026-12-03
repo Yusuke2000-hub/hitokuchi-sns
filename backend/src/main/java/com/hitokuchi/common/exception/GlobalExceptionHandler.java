@@ -70,6 +70,18 @@ public class GlobalExceptionHandler {
     return new ErrorResponse(HttpStatus.UNAUTHORIZED.value(), ex.getMessage(), null);
   }
 
+  @ExceptionHandler(PostNotFoundException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public ErrorResponse handlePostNotFound(PostNotFoundException ex) {
+    return new ErrorResponse(HttpStatus.NOT_FOUND.value(), "投稿が見つかりません", null);
+  }
+
+  @ExceptionHandler(PostForbiddenException.class)
+  @ResponseStatus(HttpStatus.FORBIDDEN)
+  public ErrorResponse handlePostForbidden(PostForbiddenException ex) {
+    return new ErrorResponse(HttpStatus.FORBIDDEN.value(), "この投稿を操作する権限がありません", null);
+  }
+
   @ExceptionHandler(Exception.class)
   @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
   public ErrorResponse handleException(Exception ex) {

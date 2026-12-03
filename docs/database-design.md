@@ -59,6 +59,8 @@ PostgreSQL 18 を使用します。全テーブルの主キーは `id`（BIGSERI
 > 今回は S3 への画像保存は対象外のため、API レスポンスには `image_url` を含めない。
 > 画像保存機能は将来の Issue で実装する。
 
+> **ON DELETE CASCADE について（将来の Issue 向け注意）：** V3 マイグレーションの posts テーブルには ON DELETE CASCADE が定義されていない。comments・likes テーブルを新規作成するマイグレーションでは、`post_id` の外部キー制約に `ON DELETE CASCADE` を必ず含めること。
+
 ---
 
 ### comments

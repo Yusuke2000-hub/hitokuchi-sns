@@ -2,16 +2,23 @@ package com.hitokuchi.post.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.hitokuchi.common.exception.GlobalExceptionHandler;
+import com.hitokuchi.common.exception.PostForbiddenException;
+import com.hitokuchi.common.exception.PostNotFoundException;
 import com.hitokuchi.post.dto.CreatePostRequest;
 import com.hitokuchi.post.dto.PostResponse;
 import com.hitokuchi.post.dto.TimelineResponse;
+import com.hitokuchi.post.dto.UpdatePostRequest;
 import com.hitokuchi.post.service.PostService;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -145,5 +152,140 @@ class PostControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.status").value(400))
         .andExpect(jsonPath("$.errors[0].field").value("content"));
+  }
+
+  @Test
+  void update_正常編集で200とレスポンスフィールドを返す() throws Exception {
+    LocalDateTime now = LocalDateTime.of(2026, 11, 27, 10, 0, 0);
+    LocalDateTime updated = LocalDateTime.of(2026, 12, 3, 12, 0, 0);
+    when(postService.update(eq(1L), eq(1L), any(UpdatePostRequest.class)))
+        .thenReturn(new PostResponse(1L, 1L, "alice", "編集後テキスト", now, updated));
+
+    mockMvc
+        .perform(
+            put("/api/posts/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"編集後テキスト\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(1))
+        .andExpect(jsonPath("$.userId").value(1))
+        .andExpect(jsonPath("$.username").value("alice"))
+        .andExpect(jsonPath("$.content").value("編集後テキスト"));
+  }
+
+  @Test
+  void update_空文字で400を返す() throws Exception {
+    mockMvc
+        .perform(
+            put("/api/posts/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.errors[0].field").value("content"));
+  }
+
+  @Test
+  void update_281文字で400を返す() throws Exception {
+    String tooLong = "あ".repeat(281);
+    mockMvc
+        .perform(
+            put("/api/posts/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"" + tooLong + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.errors[0].field").value("content"));
+  }
+
+  @Test
+  void update_280文字で200を返す() throws Exception {
+    String maxLength = "あ".repeat(280);
+    LocalDateTime now = LocalDateTime.of(2026, 11, 27, 10, 0, 0);
+    when(postService.update(eq(1L), eq(1L), any(UpdatePostRequest.class)))
+        .thenReturn(new PostResponse(1L, 1L, "alice", maxLength, now, now));
+
+    mockMvc
+        .perform(
+            put("/api/posts/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"" + maxLength + "\"}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void update_存在しない投稿IDで404を返す() throws Exception {
+    when(postService.update(eq(1L), eq(99L), any(UpdatePostRequest.class)))
+        .thenThrow(new PostNotFoundException(99L));
+
+    mockMvc
+        .perform(
+            put("/api/posts/99")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"テスト\"}"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void update_他ユーザーの投稿で403を返す() throws Exception {
+    when(postService.update(eq(1L), eq(2L), any(UpdatePostRequest.class)))
+        .thenThrow(new PostForbiddenException());
+
+    mockMvc
+        .perform(
+            put("/api/posts/2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"テスト\"}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @Test
+  void update_idにabcを渡すと400を返す() throws Exception {
+    mockMvc
+        .perform(
+            put("/api/posts/abc")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"content\":\"テスト\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
+  }
+
+  @Test
+  void delete_正常削除で204を返す() throws Exception {
+    doNothing().when(postService).delete(1L, 1L);
+
+    mockMvc
+        .perform(delete("/api/posts/1"))
+        .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void delete_存在しない投稿IDで404を返す() throws Exception {
+    doThrow(new PostNotFoundException(99L)).when(postService).delete(1L, 99L);
+
+    mockMvc
+        .perform(delete("/api/posts/99"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void delete_他ユーザーの投稿で403を返す() throws Exception {
+    doThrow(new PostForbiddenException()).when(postService).delete(1L, 2L);
+
+    mockMvc
+        .perform(delete("/api/posts/2"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @Test
+  void delete_idにabcを渡すと400を返す() throws Exception {
+    mockMvc
+        .perform(delete("/api/posts/abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400));
   }
 }

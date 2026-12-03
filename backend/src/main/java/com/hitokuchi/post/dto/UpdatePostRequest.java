@@ -1,0 +1,9 @@
+package com.hitokuchi.post.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record UpdatePostRequest(
+    @NotBlank(message = "投稿内容を入力してください")
+    @Size(max = 280, message = "280 文字以内で入力してください")
+    String content) {}

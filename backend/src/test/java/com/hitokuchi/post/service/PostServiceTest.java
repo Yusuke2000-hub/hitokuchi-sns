@@ -1,14 +1,24 @@
 package com.hitokuchi.post.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hitokuchi.common.exception.PostForbiddenException;
+import com.hitokuchi.common.exception.PostNotFoundException;
+import com.hitokuchi.post.dto.PostResponse;
 import com.hitokuchi.post.dto.TimelineResponse;
+import com.hitokuchi.post.dto.UpdatePostRequest;
 import com.hitokuchi.post.repository.PostMapper;
 import com.hitokuchi.post.repository.PostWithUsername;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -108,5 +118,85 @@ class PostServiceTest {
 
     assertThat(result.size()).isEqualTo(50);
     assertThat(result.posts()).hasSize(50);
+  }
+
+  @Test
+  void update_自分の投稿を編集するとPostResponseを返す() {
+    PostWithUsername existing = buildRow(1);
+    LocalDateTime updatedAt = LocalDateTime.of(2026, 12, 3, 12, 0, 0);
+    PostWithUsername afterUpdate = buildRow(1);
+    afterUpdate.setContent("編集後テキスト");
+    afterUpdate.setUpdatedAt(updatedAt);
+
+    when(postMapper.findById(1L))
+        .thenReturn(Optional.of(existing))
+        .thenReturn(Optional.of(afterUpdate));
+
+    PostResponse result = postService.update(1L, 1L, new UpdatePostRequest("編集後テキスト"));
+
+    assertThat(result.content()).isEqualTo("編集後テキスト");
+    assertThat(result.updatedAt()).isEqualTo(updatedAt);
+  }
+
+  @Test
+  void update_自分の投稿を編集するとpostMapperのupdateが正しいidとcontentで呼ばれる() {
+    PostWithUsername existing = buildRow(1);
+    when(postMapper.findById(1L))
+        .thenReturn(Optional.of(existing))
+        .thenReturn(Optional.of(existing));
+
+    postService.update(1L, 1L, new UpdatePostRequest("確認用テキスト"));
+
+    verify(postMapper).update(1L, "確認用テキスト");
+  }
+
+  @Test
+  void update_存在しない投稿IDでPostNotFoundExceptionをスローする() {
+    when(postMapper.findById(99L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> postService.update(1L, 99L, new UpdatePostRequest("テスト")))
+        .isInstanceOf(PostNotFoundException.class);
+    verify(postMapper, never()).update(anyLong(), anyString());
+  }
+
+  @Test
+  void update_他ユーザーの投稿でPostForbiddenExceptionをスローする() {
+    PostWithUsername other = buildRow(1);
+    other.setUserId(2L);
+    when(postMapper.findById(1L)).thenReturn(Optional.of(other));
+
+    assertThatThrownBy(() -> postService.update(1L, 1L, new UpdatePostRequest("テスト")))
+        .isInstanceOf(PostForbiddenException.class);
+    verify(postMapper, never()).update(anyLong(), anyString());
+  }
+
+  @Test
+  void delete_自分の投稿を削除するとdeleteが呼ばれる() {
+    PostWithUsername existing = buildRow(1);
+    when(postMapper.findById(1L)).thenReturn(Optional.of(existing));
+
+    postService.delete(1L, 1L);
+
+    verify(postMapper).delete(1L);
+  }
+
+  @Test
+  void delete_存在しない投稿IDでPostNotFoundExceptionをスローする() {
+    when(postMapper.findById(99L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> postService.delete(1L, 99L))
+        .isInstanceOf(PostNotFoundException.class);
+    verify(postMapper, never()).delete(anyLong());
+  }
+
+  @Test
+  void delete_他ユーザーの投稿でPostForbiddenExceptionをスローする() {
+    PostWithUsername other = buildRow(1);
+    other.setUserId(2L);
+    when(postMapper.findById(1L)).thenReturn(Optional.of(other));
+
+    assertThatThrownBy(() -> postService.delete(1L, 1L))
+        .isInstanceOf(PostForbiddenException.class);
+    verify(postMapper, never()).delete(anyLong());
   }
 }
